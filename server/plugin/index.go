@@ -1,6 +1,7 @@
 package plugin
 
 import (
+_ "github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts"
 	. "github.com/mickael-kerjean/filestash/server/common"
 	_ "github.com/mickael-kerjean/filestash/server/plugin/plg_authenticate_htpasswd"
 	_ "github.com/mickael-kerjean/filestash/server/plugin/plg_authenticate_ldap"
