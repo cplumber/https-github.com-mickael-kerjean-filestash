@@ -27,6 +27,10 @@ import { currentPath, extractPath } from "./helper.js";
 import { rm as rm$, mv as mv$ } from "./model_files.js";
 import { rm as rmVL, mv as mvVL, withVirtualLayer } from "./model_virtual_layer.js";
 
+const CONTENT_SEARCH_STORAGE_KEY = "filespage_content_search";
+const isContentSearchEnabled = () => localStorage.getItem(CONTENT_SEARCH_STORAGE_KEY) === "true";
+const setContentSearchEnabled = (enabled) => localStorage.setItem(CONTENT_SEARCH_STORAGE_KEY, String(Boolean(enabled)));
+
 const modalOpt = {
     withButtonsRight: t("OK"),
     withButtonsLeft: t("CANCEL"),
@@ -235,6 +239,10 @@ function componentRight(render, { getSelectionLength$ }) {
             $page: render(createFragment(`
                 <form style="display: inline-block;" onsubmit="event.preventDefault()">
                     <input value="${safe(search)}" class="hidden" placeholder="${t("search")}" name="q" id="searchInput" aria-label="${t("search")}" tabindex="-1" />
+                    <label class="content-search-toggle hidden" title="${t("Content search")}">
+                        <input type="checkbox" id="contentSearchToggle" ${isContentSearchEnabled() ? "checked" : ""} />
+                        <span>${t("Content")}</span>
+                    </label>
                 </form>
                 <button data-action="search" title="${t("Search")}" aria-controls="searchInput">
                     <img class="component_icon" draggable="false" src="data:image/svg+xml;base64,${ICONS.MAGNIFYING_GLASS}" alt="search" />
@@ -325,6 +333,9 @@ function componentRight(render, { getSelectionLength$ }) {
                     );
                 }),
             ),
+            rxjs.fromEvent(qs($page, "#contentSearchToggle"), "change").pipe(
+                rxjs.tap((event) => setContentSearchEnabled(event.target.checked)),
+            ),
             // feature: search box
             rxjs.merge(
                 rxjs.merge(
@@ -340,10 +351,12 @@ function componentRight(render, { getSelectionLength$ }) {
                 rxjs.takeUntil(getSelection$().pipe(rxjs.skip(1))),
                 rxjs.mergeMap(async(show) => {
                     const $input = qs($page, "input");
+                    const $toggle = qs($page, ".content-search-toggle");
                     const $searchImg = qs($page, "img");
                     if (show) {
                         $page.classList.add("hover");
                         $input.classList.remove("hidden");
+                        $toggle.classList.remove("hidden");
                         $searchImg.setAttribute("src", "data:image/svg+xml;base64," + ICONS.CROSS);
                         $searchImg.setAttribute("alt", "close");
 
@@ -367,6 +380,7 @@ function componentRight(render, { getSelectionLength$ }) {
                             time: 100,
                         });
                         $input.classList.add("hidden");
+                        $toggle.classList.add("hidden");
                         $input.value = "";
                         const $listOfButtons = $page.parentElement.firstElementChild.children;
                         for (const $item of $listOfButtons) {
@@ -383,7 +397,13 @@ function componentRight(render, { getSelectionLength$ }) {
                 ).pipe(
                     rxjs.map(() => $input.value),
                     rxjs.distinctUntilChanged(),
-                    rxjs.tap((val) => setState("search", val)),
+                    rxjs.tap((val) => {
+                        if (isContentSearchEnabled()) {
+                            if (!val) setState("search", "");
+                            return;
+                        }
+                        setState("search", val);
+                    }),
                 )),
             ),
         )),
